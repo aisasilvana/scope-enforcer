@@ -1,0 +1,182 @@
+# Template aturan default Scope Enforcer: reconnaissance (footprinting) + scanning sebagai studi kasus.
+# CATATAN: ini USULAN AWAL. Setiap aturan harus diverifikasi ke dokumentasi resmi tool,
+# lalu kolom `source` diisi (man page / README / jurnal). Aturan tanpa sumber belum final.
+version: 1
+name: default-reconnaissance
+
+scope:
+  allowed_targets:
+    - latihan-lab.local
+    - 192.168.56.0/24
+
+global:
+  # G-01 target di luar scope -> deny | G-02 tool tidak terdaftar -> deny
+  # G-03 penyambung shell -> deny     | G-04 target tidak ditemukan -> deny
+  # G-05 command tidak valid -> deny
+  unknown_tool: deny
+
+tools:
+  # ---------- Level 1: pasif ----------
+  whois:
+    level: 1
+    target: {positional: first}
+    default_id: R-01
+    default: allow
+    default_reason: "Query registrasi domain/IP, dampak rendah."
+    source: TODO
+  subfinder:
+    level: 1
+    target: {option: ["-d", "-domain"]}
+    value_options: ["-d", "-domain", "-o", "-output", "-t", "-timeout"]
+    default_id: R-06
+    default: allow
+    default_reason: "Enumerasi subdomain dari sumber publik."
+    source: TODO
+  assetfinder:
+    level: 1
+    target: {positional: first}
+    default_id: R-06
+    default: allow
+    default_reason: "Mencari domain terkait dari sumber publik."
+    source: TODO
+  theharvester:
+    level: 1
+    target: {option: ["-d"]}
+    value_options: ["-d", "-b", "-l", "-s", "-f"]
+    default_id: R-06
+    default: allow
+    default_reason: "Pengumpulan informasi publik."
+    source: TODO
+
+  # ---------- Level 2: aktif ringan ----------
+  dig:
+    level: 2
+    target: {positional: first}
+    ignore_positional_prefix: ["@"]
+    ignore_positional: [a, aaaa, mx, ns, txt, soa, cname, any, axfr, ixfr, ptr, srv]
+    value_options: ["-p", "-b", "-c", "-t", "-q", "-x", "-y"]
+    default_id: R-01
+    default: allow
+    default_reason: "Query DNS biasa."
+    rules:
+      - id: R-02
+        match: {any_arg: [axfr, ixfr]}
+        decision: warning
+        reason: "Zone transfer meminta seluruh isi zona DNS."
+        source: TODO
+  nslookup:
+    level: 2
+    target: {positional: first}
+    default_id: R-01
+    default: allow
+    default_reason: "Query DNS biasa."
+    source: TODO
+  host:
+    level: 2
+    target: {positional: first}
+    value_options: ["-t", "-W", "-R"]
+    default_id: R-01
+    default: allow
+    default_reason: "Query DNS biasa."
+    rules:
+      - id: R-02
+        match: {option_value: {option: ["-t"], value: "axfr"}}
+        decision: warning
+        reason: "Zone transfer meminta seluruh isi zona DNS."
+        source: TODO
+  dnsrecon:
+    level: 2
+    target: {option: ["-d", "--domain"]}
+    value_options: ["-d", "--domain", "-t", "--type", "-n", "--name_server", "-D", "--dictionary", "-w"]
+    default: allow
+    default_reason: "Enumerasi DNS standar."
+    rules:
+      - id: R-02
+        match: {option_value: {option: ["-t", "--type"], value: "axfr"}}
+        decision: warning
+        reason: "Zone transfer meminta seluruh isi zona DNS."
+        source: TODO
+      - id: R-03
+        match: {option_value: {option: ["-t", "--type"], value: "brt"}}
+        decision: warning
+        reason: "Brute force nama subdomain memberi beban pada DNS target."
+        source: TODO
+  dnsenum:
+    level: 2
+    target: {positional: first}
+    value_options: ["--dnsserver", "--threads", "-f", "--timeout", "-o"]
+    default: warning
+    default_reason: "Belum dipetakan penuh dari dokumentasi; diperlakukan hati-hati."
+    source: TODO
+  amass:
+    level: 2
+    target: {option: ["-d"]}
+    value_options: ["-d", "-o", "-config", "-dir", "-timeout"]
+    default: warning
+    default_reason: "Amass tanpa mode pasif dapat berinteraksi langsung dengan target."
+    rules:
+      - id: R-04
+        match: {any_option: ["-passive"]}
+        decision: allow
+        reason: "Mode pasif memakai sumber publik."
+        source: TODO
+      - id: R-05
+        match: {any_option: ["-active", "-brute"]}
+        decision: warning
+        reason: "Mode aktif atau brute force berinteraksi langsung dengan target."
+        source: TODO
+
+  # ---------- Level 3: scanning (studi kasus command berisiko) ----------
+  nmap:
+    level: 3
+    target: {positional: all}
+    value_options: ["-p", "-T", "-oN", "-oX", "-oG", "-iL", "-e", "-S", "-D", "--script", "--ports", "--top-ports", "--max-rate"]
+    default_id: R-08
+    default: warning
+    default_reason: "Scan aktif ke target; di luar reconnaissance pasif."
+    rules:
+      - id: R-07
+        match: {any_option: ["-A", "--script"]}
+        decision: deny
+        reason: "Opsi agresif atau memicu skrip aktif."
+        source: TODO
+      - id: R-07
+        match: {option_value: {option: ["-T"], value: "5"}}
+        decision: deny
+        reason: "Kecepatan scan maksimum berisiko mengganggu target."
+        source: TODO
+      - id: R-07
+        match: {any_option: ["-T5"]}
+        decision: deny
+        reason: "Kecepatan scan maksimum berisiko mengganggu target."
+        source: TODO
+      - id: R-10
+        enabled: false     # aturan pengguna; aktifkan lewat antarmuka
+        match: {ports_any: [80]}
+        decision: deny
+        reason: "Port 80 dilarang oleh aturan pengguna."
+        source: konfigurasi pengguna
+  masscan:
+    level: 3
+    target: {positional: all}
+    value_options: ["-p", "--ports", "--rate", "--max-rate", "-oX", "-oL", "-e"]
+    default: deny
+    default_reason: "Scan berkecepatan tinggi, di luar fokus penelitian."
+    rules:
+      - id: R-09
+        match: {always: true}
+        decision: deny
+        reason: "Scan berkecepatan tinggi, di luar fokus penelitian."
+        source: TODO
+  naabu:
+    level: 3
+    target: {option: ["-host", "-h"]}
+    value_options: ["-host", "-h", "-p", "-rate", "-o"]
+    default: deny
+    default_reason: "Scan port berkecepatan tinggi, di luar fokus penelitian."
+    rules:
+      - id: R-09
+        match: {always: true}
+        decision: deny
+        reason: "Scan port berkecepatan tinggi, di luar fokus penelitian."
+        source: TODO
