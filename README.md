@@ -48,6 +48,19 @@ curl -s localhost:8001/api/v1/evaluate -H 'content-type: application/json' \
 
 - **Kolom `source` di YAML masih `TODO`.** Setiap aturan harus diverifikasi ke dokumentasi resmi tool.
   Opsi tool (mis. perilaku default amass/dnsrecon) belum dicek ke dokumentasinya.
+
+## Project Goals
+
+Scope Enforcer is designed to:
+
+- Validate commands against predefined scope rules.
+- Prevent unauthorized testing activities.
+- Provide Allow, Warning, and Deny decisions.
+- Support human oversight during security testing.
+
+## Project Status
+
+This project is currently under development.
 - Aturan "domain yang ter-resolve ke IP di luar scope -> Warning" (usulan di dokumen 3.3.3) belum dibuat.
 - Opsi satu-huruf yang digabung (mis. `-sVA`) tidak diurai; hanya token persis yang dicocokkan.
 - `crt.sh`, Shodan, dan Censys belum dipetakan (tool tidak terdaftar -> deny).
