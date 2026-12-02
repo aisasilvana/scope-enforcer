@@ -64,5 +64,22 @@ This project is currently under development.
 - Aturan "domain yang ter-resolve ke IP di luar scope -> Warning" (usulan di dokumen 3.3.3) belum dibuat.
 - Opsi satu-huruf yang digabung (mis. `-sVA`) tidak diurai; hanya token persis yang dicocokkan.
 - `crt.sh`, Shodan, dan Censys belum dipetakan (tool tidak terdaftar -> deny).
+
+## Decision Workflow
+
+Scope Enforcer evaluates commands using predefined scope rules.
+
+The system provides three possible decisions:
+
+- **Allow:** The command matches the permitted scope.
+- **Warning:** The command requires additional attention.
+- **Deny:** The command violates the defined scope rules.
+
+Each decision includes a reason and rule ID to support transparency.
+
+## Human-in-the-Loop (HITL)
+
+Scope Enforcer does not execute commands automatically.
+The final execution decision remains under user control.
 - Lapisan API (`app/main.py`) belum pernah dijalankan; inti (parser/engine) sudah diuji.
 - Enforcer bukan satu-satunya pengaman: Execution Gate tetap harus menolak command tanpa hasil enforcer.
